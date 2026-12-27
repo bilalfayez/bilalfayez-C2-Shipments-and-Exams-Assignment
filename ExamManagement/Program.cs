@@ -2,6 +2,7 @@
 using System.Text;
 
 TimeZoneInfo germanyTz = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
+int certificateCounter = 0;
 
 // 10
 string examTitle;
@@ -395,5 +396,56 @@ if (loginAccepted)
         else if (score >= 70.0) grade = "Good";
         else if (score >= 60.0) grade = "Pass";
         else grade = "Fail";
+
+        // 16
+        int usedMinutes = (int)(submissionUtc - candidateStartUtc).TotalMinutes;
+        const int resultLabelWidth = 12;
+        string border = new string('=', 40);
+        string resultTitle = "EXAM RESULT";
+        string centeredResultTitle = new string(' ', (40 - resultTitle.Length) / 2) + resultTitle;
+
+        StringBuilder resultReport = new StringBuilder();
+        resultReport.AppendLine(border);
+        resultReport.AppendLine(centeredResultTitle);
+        resultReport.AppendLine(border);
+        resultReport.AppendLine($"{"Candidate".PadRight(resultLabelWidth)} : {candidateName}");
+        resultReport.AppendLine($"{"Exam".PadRight(resultLabelWidth)} : {examTitle}");
+        resultReport.AppendLine($"{"Location".PadRight(resultLabelWidth)} : {locationName}");
+        resultReport.AppendLine($"{"Used time".PadRight(resultLabelWidth)} : {usedMinutes} minutes");
+        resultReport.AppendLine();
+        resultReport.AppendLine($"{"Answer key".PadRight(resultLabelWidth)} : {answerKey}");
+        resultReport.AppendLine($"{"Your answers".PadRight(resultLabelWidth)} : {answers}");
+        resultReport.AppendLine($"{"Marking".PadRight(resultLabelWidth)} : {markingLine}");
+        resultReport.AppendLine($"{"Correct".PadRight(resultLabelWidth)} : {correctCount} of {answerKey.Length}");
+        resultReport.AppendLine($"{"Score".PadRight(resultLabelWidth)} : {score.ToString("F2", CultureInfo.InvariantCulture)}%");
+        resultReport.AppendLine($"{"Grade".PadRight(resultLabelWidth)} : {grade}");
+        resultReport.AppendLine(border);
+
+        Console.Write(resultReport.ToString());
+
+        // 17
+        if (grade != "Fail")
+        {
+            certificateCounter++;
+            DateOnly certDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(submissionUtc, germanyTz));
+            DateOnly expiryDate = certDate.AddYears(2);
+            char firstInitial = candidateName[0];
+            char lastInitial = candidateName[candidateName.LastIndexOf(' ') + 1];
+            string certNumber = $"CERT-{certDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}-{firstInitial}{lastInitial}-{certificateCounter.ToString("D4", CultureInfo.InvariantCulture)}";
+
+            StringBuilder cert = new StringBuilder();
+            cert.AppendLine("Certificate {NUMBER}");
+            cert.AppendLine("This certifies that {NAME} passed {EXAM}");
+            cert.AppendLine("with grade {GRADE} on {DATE}. Valid until {EXPIRY}.");
+
+            cert.Replace("{NUMBER}", certNumber);
+            cert.Replace("{NAME}", candidateName);
+            cert.Replace("{EXAM}", examTitle);
+            cert.Replace("{GRADE}", grade);
+            cert.Replace("{DATE}", certDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            cert.Replace("{EXPIRY}", expiryDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+
+            Console.Write(cert.ToString());
+        }
     }
 }
