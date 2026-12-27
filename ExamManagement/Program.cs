@@ -113,3 +113,183 @@ while (true)
 
     Console.WriteLine("Invalid answer key. Use the letters A to D only.");
 }
+
+// 12
+string candidateName;
+while (true)
+{
+    Console.Write("Candidate full name: ");
+    string input = (Console.ReadLine() ?? "").Trim();
+
+    if (input.Length == 0)
+    {
+        Console.WriteLine("Invalid name. Enter first and last name, letters only.");
+        continue;
+    }
+
+    StringBuilder sb = new StringBuilder();
+    bool valid = true;
+    bool newWord = true;
+    bool pendingSpace = false;
+    int wordCount = 0;
+
+    for (int i = 0; i < input.Length; i++)
+    {
+        char c = input[i];
+        if (c == ' ')
+        {
+            if (!newWord)
+            {
+                pendingSpace = true;
+                newWord = true;
+            }
+        }
+        else if (char.IsLetter(c))
+        {
+            if (pendingSpace)
+            {
+                sb.Append(' ');
+                pendingSpace = false;
+            }
+
+            if (newWord)
+            {
+                sb.Append(char.ToUpperInvariant(c));
+                newWord = false;
+                wordCount++;
+            }
+            else
+            {
+                sb.Append(char.ToLowerInvariant(c));
+            }
+        }
+        else
+        {
+            valid = false;
+            break;
+        }
+    }
+
+    if (valid && wordCount >= 2)
+    {
+        candidateName = sb.ToString();
+        break;
+    }
+
+    Console.WriteLine("Invalid name. Enter first and last name, letters only.");
+}
+
+string locationName;
+string locationTzId;
+while (true)
+{
+    Console.Write("Location (1 Germany, 2 Egypt, 3 UAE, 4 New York): ");
+    string input = (Console.ReadLine() ?? "").Trim();
+
+    if (input == "1")
+    {
+        locationName = "Germany";
+        locationTzId = "Europe/Berlin";
+        break;
+    }
+    if (input == "2")
+    {
+        locationName = "Egypt";
+        locationTzId = "Africa/Cairo";
+        break;
+    }
+    if (input == "3")
+    {
+        locationName = "UAE";
+        locationTzId = "Asia/Dubai";
+        break;
+    }
+    if (input == "4")
+    {
+        locationName = "New York";
+        locationTzId = "America/New_York";
+        break;
+    }
+
+    Console.WriteLine("Invalid location. Enter a number from 1 to 4.");
+}
+
+TimeZoneInfo candidateTz = TimeZoneInfo.FindSystemTimeZoneById(locationTzId);
+DateTimeOffset localExamStart = TimeZoneInfo.ConvertTime(new DateTimeOffset(examStartUtc), candidateTz);
+DateTimeOffset localExamEnd = TimeZoneInfo.ConvertTime(new DateTimeOffset(examEndUtc), candidateTz);
+
+Console.WriteLine($"{"Local exam start".PadRight(16)}: {localExamStart.ToString("yyyy-MM-dd HH:mm zzz", CultureInfo.InvariantCulture)}");
+Console.WriteLine($"{"Local exam end".PadRight(16)}: {localExamEnd.ToString("yyyy-MM-dd HH:mm zzz", CultureInfo.InvariantCulture)}");
+
+// 13
+DateTime loginUtc;
+while (true)
+{
+    Console.Write("Local login time (yyyy-MM-dd HH:mm): ");
+    string input = (Console.ReadLine() ?? "").Trim();
+
+    if (!DateTime.TryParseExact(input, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime parsed))
+    {
+        Console.WriteLine("Invalid date or time.");
+        continue;
+    }
+
+    DateTime candidate = DateTime.SpecifyKind(parsed, DateTimeKind.Unspecified);
+
+    if (candidateTz.IsInvalidTime(candidate))
+    {
+        Console.WriteLine("This time does not exist. Enter another time.");
+        continue;
+    }
+
+    if (candidateTz.IsAmbiguousTime(candidate))
+    {
+        Console.WriteLine("This time happens twice. Enter another time.");
+        continue;
+    }
+
+    loginUtc = TimeZoneInfo.ConvertTimeToUtc(candidate, candidateTz);
+    break;
+}
+
+bool loginAccepted;
+DateTime candidateStartUtc = examStartUtc;
+string loginDecision;
+
+if (loginUtc < loginOpensUtc)
+{
+    loginAccepted = false;
+    loginDecision = "Rejected: too early";
+    Console.WriteLine(loginDecision);
+}
+else if (loginUtc > loginClosesUtc || loginUtc > examEndUtc)
+{
+    loginAccepted = false;
+    loginDecision = "Rejected: too late";
+    Console.WriteLine(loginDecision);
+}
+else
+{
+    loginAccepted = true;
+    if (loginUtc < examStartUtc)
+    {
+        int waitMinutes = (int)(examStartUtc - loginUtc).TotalMinutes;
+        loginDecision = $"Accepted, wait {waitMinutes} minutes";
+        candidateStartUtc = examStartUtc;
+    }
+    else if (loginUtc == examStartUtc)
+    {
+        loginDecision = "Accepted on time";
+        candidateStartUtc = examStartUtc;
+    }
+    else
+    {
+        int lateMinutes = (int)(loginUtc - examStartUtc).TotalMinutes;
+        loginDecision = $"Accepted late by {lateMinutes} minutes";
+        candidateStartUtc = loginUtc;
+    }
+
+    int availableMinutes = (int)(examEndUtc - candidateStartUtc).TotalMinutes;
+    Console.WriteLine(loginDecision);
+    Console.WriteLine($"Available exam time: {availableMinutes} minutes");
+}
