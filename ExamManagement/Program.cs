@@ -2,7 +2,6 @@
 using System.Text;
 
 TimeZoneInfo germanyTz = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
-int certificateCounter = 0;
 
 // 10
 string examTitle;
@@ -115,193 +114,133 @@ while (true)
     Console.WriteLine("Invalid answer key. Use the letters A to D only.");
 }
 
-// 12
-string candidateName;
-while (true)
+StringBuilder candidatesList = new StringBuilder();
+int candidateCount = 0;
+int acceptedCount = 0;
+int rejectedCount = 0;
+int passedCount = 0;
+int failedCount = 0;
+int invalidSubmissionCount = 0;
+int scoredCount = 0;
+double totalScore = 0.0;
+double highestScore = 0.0;
+int certificateCounter = 0;
+
+bool keepGoing = true;
+while (keepGoing)
 {
-    Console.Write("Candidate full name: ");
-    string input = (Console.ReadLine() ?? "").Trim();
-
-    if (input.Length == 0)
+    // 12
+    string candidateName;
+    while (true)
     {
-        Console.WriteLine("Invalid name. Enter first and last name, letters only.");
-        continue;
-    }
+        Console.Write("Candidate full name: ");
+        string input = (Console.ReadLine() ?? "").Trim();
 
-    StringBuilder sb = new StringBuilder();
-    bool valid = true;
-    bool newWord = true;
-    bool pendingSpace = false;
-    int wordCount = 0;
-
-    for (int i = 0; i < input.Length; i++)
-    {
-        char c = input[i];
-        if (c == ' ')
+        if (input.Length == 0)
         {
-            if (!newWord)
-            {
-                pendingSpace = true;
-                newWord = true;
-            }
+            Console.WriteLine("Invalid name. Enter first and last name, letters only.");
+            continue;
         }
-        else if (char.IsLetter(c))
-        {
-            if (pendingSpace)
-            {
-                sb.Append(' ');
-                pendingSpace = false;
-            }
 
-            if (newWord)
+        StringBuilder sb = new StringBuilder();
+        bool valid = true;
+        bool newWord = true;
+        bool pendingSpace = false;
+        int wordCount = 0;
+
+        for (int i = 0; i < input.Length; i++)
+        {
+            char c = input[i];
+            if (c == ' ')
             {
-                sb.Append(char.ToUpperInvariant(c));
-                newWord = false;
-                wordCount++;
+                if (!newWord)
+                {
+                    pendingSpace = true;
+                    newWord = true;
+                }
+            }
+            else if (char.IsLetter(c))
+            {
+                if (pendingSpace)
+                {
+                    sb.Append(' ');
+                    pendingSpace = false;
+                }
+
+                if (newWord)
+                {
+                    sb.Append(char.ToUpperInvariant(c));
+                    newWord = false;
+                    wordCount++;
+                }
+                else
+                {
+                    sb.Append(char.ToLowerInvariant(c));
+                }
             }
             else
             {
-                sb.Append(char.ToLowerInvariant(c));
+                valid = false;
+                break;
             }
         }
-        else
+
+        if (valid && wordCount >= 2)
         {
-            valid = false;
+            candidateName = sb.ToString();
             break;
         }
+
+        Console.WriteLine("Invalid name. Enter first and last name, letters only.");
     }
 
-    if (valid && wordCount >= 2)
-    {
-        candidateName = sb.ToString();
-        break;
-    }
-
-    Console.WriteLine("Invalid name. Enter first and last name, letters only.");
-}
-
-string locationName;
-string locationTzId;
-while (true)
-{
-    Console.Write("Location (1 Germany, 2 Egypt, 3 UAE, 4 New York): ");
-    string input = (Console.ReadLine() ?? "").Trim();
-
-    if (input == "1")
-    {
-        locationName = "Germany";
-        locationTzId = "Europe/Berlin";
-        break;
-    }
-    if (input == "2")
-    {
-        locationName = "Egypt";
-        locationTzId = "Africa/Cairo";
-        break;
-    }
-    if (input == "3")
-    {
-        locationName = "UAE";
-        locationTzId = "Asia/Dubai";
-        break;
-    }
-    if (input == "4")
-    {
-        locationName = "New York";
-        locationTzId = "America/New_York";
-        break;
-    }
-
-    Console.WriteLine("Invalid location. Enter a number from 1 to 4.");
-}
-
-TimeZoneInfo candidateTz = TimeZoneInfo.FindSystemTimeZoneById(locationTzId);
-DateTimeOffset localExamStart = TimeZoneInfo.ConvertTime(new DateTimeOffset(examStartUtc), candidateTz);
-DateTimeOffset localExamEnd = TimeZoneInfo.ConvertTime(new DateTimeOffset(examEndUtc), candidateTz);
-
-Console.WriteLine($"{"Local exam start".PadRight(16)}: {localExamStart.ToString("yyyy-MM-dd HH:mm zzz", CultureInfo.InvariantCulture)}");
-Console.WriteLine($"{"Local exam end".PadRight(16)}: {localExamEnd.ToString("yyyy-MM-dd HH:mm zzz", CultureInfo.InvariantCulture)}");
-
-// 13
-DateTime loginUtc;
-while (true)
-{
-    Console.Write("Local login time (yyyy-MM-dd HH:mm): ");
-    string input = (Console.ReadLine() ?? "").Trim();
-
-    if (!DateTime.TryParseExact(input, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime parsed))
-    {
-        Console.WriteLine("Invalid date or time.");
-        continue;
-    }
-
-    DateTime candidate = DateTime.SpecifyKind(parsed, DateTimeKind.Unspecified);
-
-    if (candidateTz.IsInvalidTime(candidate))
-    {
-        Console.WriteLine("This time does not exist. Enter another time.");
-        continue;
-    }
-
-    if (candidateTz.IsAmbiguousTime(candidate))
-    {
-        Console.WriteLine("This time happens twice. Enter another time.");
-        continue;
-    }
-
-    loginUtc = TimeZoneInfo.ConvertTimeToUtc(candidate, candidateTz);
-    break;
-}
-
-bool loginAccepted;
-DateTime candidateStartUtc = examStartUtc;
-string loginDecision;
-
-if (loginUtc < loginOpensUtc)
-{
-    loginAccepted = false;
-    loginDecision = "Rejected: too early";
-    Console.WriteLine(loginDecision);
-}
-else if (loginUtc > loginClosesUtc || loginUtc > examEndUtc)
-{
-    loginAccepted = false;
-    loginDecision = "Rejected: too late";
-    Console.WriteLine(loginDecision);
-}
-else
-{
-    loginAccepted = true;
-    if (loginUtc < examStartUtc)
-    {
-        int waitMinutes = (int)(examStartUtc - loginUtc).TotalMinutes;
-        loginDecision = $"Accepted, wait {waitMinutes} minutes";
-        candidateStartUtc = examStartUtc;
-    }
-    else if (loginUtc == examStartUtc)
-    {
-        loginDecision = "Accepted on time";
-        candidateStartUtc = examStartUtc;
-    }
-    else
-    {
-        int lateMinutes = (int)(loginUtc - examStartUtc).TotalMinutes;
-        loginDecision = $"Accepted late by {lateMinutes} minutes";
-        candidateStartUtc = loginUtc;
-    }
-
-    int availableMinutes = (int)(examEndUtc - candidateStartUtc).TotalMinutes;
-    Console.WriteLine(loginDecision);
-    Console.WriteLine($"Available exam time: {availableMinutes} minutes");
-}
-
-if (loginAccepted)
-{
-    // 14
-    DateTime submissionUtc;
+    string locationName;
+    string locationTzId;
     while (true)
     {
-        Console.Write("Local submission time (yyyy-MM-dd HH:mm): ");
+        Console.Write("Location (1 Germany, 2 Egypt, 3 UAE, 4 New York): ");
+        string input = (Console.ReadLine() ?? "").Trim();
+
+        if (input == "1")
+        {
+            locationName = "Germany";
+            locationTzId = "Europe/Berlin";
+            break;
+        }
+        if (input == "2")
+        {
+            locationName = "Egypt";
+            locationTzId = "Africa/Cairo";
+            break;
+        }
+        if (input == "3")
+        {
+            locationName = "UAE";
+            locationTzId = "Asia/Dubai";
+            break;
+        }
+        if (input == "4")
+        {
+            locationName = "New York";
+            locationTzId = "America/New_York";
+            break;
+        }
+
+        Console.WriteLine("Invalid location. Enter a number from 1 to 4.");
+    }
+
+    TimeZoneInfo candidateTz = TimeZoneInfo.FindSystemTimeZoneById(locationTzId);
+    DateTimeOffset localExamStart = TimeZoneInfo.ConvertTime(new DateTimeOffset(examStartUtc), candidateTz);
+    DateTimeOffset localExamEnd = TimeZoneInfo.ConvertTime(new DateTimeOffset(examEndUtc), candidateTz);
+
+    Console.WriteLine($"{"Local exam start".PadRight(16)}: {localExamStart.ToString("yyyy-MM-dd HH:mm zzz", CultureInfo.InvariantCulture)}");
+    Console.WriteLine($"{"Local exam end".PadRight(16)}: {localExamEnd.ToString("yyyy-MM-dd HH:mm zzz", CultureInfo.InvariantCulture)}");
+
+    // 13
+    DateTime loginUtc;
+    while (true)
+    {
+        Console.Write("Local login time (yyyy-MM-dd HH:mm): ");
         string input = (Console.ReadLine() ?? "").Trim();
 
         if (!DateTime.TryParseExact(input, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime parsed))
@@ -324,128 +263,272 @@ if (loginAccepted)
             continue;
         }
 
-        submissionUtc = TimeZoneInfo.ConvertTimeToUtc(candidate, candidateTz);
+        loginUtc = TimeZoneInfo.ConvertTimeToUtc(candidate, candidateTz);
         break;
     }
 
-    if (submissionUtc < candidateStartUtc || submissionUtc > examEndUtc)
+    bool loginAccepted;
+    DateTime candidateStartUtc = examStartUtc;
+    string loginDecision;
+    string listOutcome;
+
+    if (loginUtc < loginOpensUtc)
     {
-        Console.WriteLine("Submission rejected: outside the allowed time");
+        loginAccepted = false;
+        loginDecision = "Rejected: too early";
+        listOutcome = loginDecision;
+        rejectedCount++;
+        Console.WriteLine(loginDecision);
+    }
+    else if (loginUtc > loginClosesUtc || loginUtc > examEndUtc)
+    {
+        loginAccepted = false;
+        loginDecision = "Rejected: too late";
+        listOutcome = loginDecision;
+        rejectedCount++;
+        Console.WriteLine(loginDecision);
     }
     else
     {
-        string answers;
+        loginAccepted = true;
+        acceptedCount++;
+        listOutcome = "";
+
+        if (loginUtc < examStartUtc)
+        {
+            int waitMinutes = (int)(examStartUtc - loginUtc).TotalMinutes;
+            loginDecision = $"Accepted, wait {waitMinutes} minutes";
+            candidateStartUtc = examStartUtc;
+        }
+        else if (loginUtc == examStartUtc)
+        {
+            loginDecision = "Accepted on time";
+            candidateStartUtc = examStartUtc;
+        }
+        else
+        {
+            int lateMinutes = (int)(loginUtc - examStartUtc).TotalMinutes;
+            loginDecision = $"Accepted late by {lateMinutes} minutes";
+            candidateStartUtc = loginUtc;
+        }
+
+        int availableMinutes = (int)(examEndUtc - candidateStartUtc).TotalMinutes;
+        Console.WriteLine(loginDecision);
+        Console.WriteLine($"Available exam time: {availableMinutes} minutes");
+    }
+
+    if (loginAccepted)
+    {
+        // 14
+        DateTime submissionUtc;
         while (true)
         {
-            Console.Write("Answers (A-D, - for blank): ");
-            string input = (Console.ReadLine() ?? "").Trim().ToUpperInvariant();
+            Console.Write("Local submission time (yyyy-MM-dd HH:mm): ");
+            string input = (Console.ReadLine() ?? "").Trim();
 
-            StringBuilder ansBuilder = new StringBuilder();
-            bool valid = true;
-
-            for (int i = 0; i < input.Length; i++)
+            if (!DateTime.TryParseExact(input, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime parsed))
             {
-                char c = input[i];
-                if (c == ' ')
-                    continue;
+                Console.WriteLine("Invalid date or time.");
+                continue;
+            }
 
-                if ((c >= 'A' && c <= 'D') || c == '-')
-                    ansBuilder.Append(c);
+            DateTime candidate = DateTime.SpecifyKind(parsed, DateTimeKind.Unspecified);
+
+            if (candidateTz.IsInvalidTime(candidate))
+            {
+                Console.WriteLine("This time does not exist. Enter another time.");
+                continue;
+            }
+
+            if (candidateTz.IsAmbiguousTime(candidate))
+            {
+                Console.WriteLine("This time happens twice. Enter another time.");
+                continue;
+            }
+
+            submissionUtc = TimeZoneInfo.ConvertTimeToUtc(candidate, candidateTz);
+            break;
+        }
+
+        if (submissionUtc < candidateStartUtc || submissionUtc > examEndUtc)
+        {
+            invalidSubmissionCount++;
+            listOutcome = "Submission rejected: outside the allowed time";
+            Console.WriteLine(listOutcome);
+        }
+        else
+        {
+            string answers;
+            while (true)
+            {
+                Console.Write("Answers (A-D, - for blank): ");
+                string input = (Console.ReadLine() ?? "").Trim().ToUpperInvariant();
+
+                StringBuilder ansBuilder = new StringBuilder();
+                bool valid = true;
+
+                for (int i = 0; i < input.Length; i++)
+                {
+                    char c = input[i];
+                    if (c == ' ')
+                        continue;
+
+                    if ((c >= 'A' && c <= 'D') || c == '-')
+                        ansBuilder.Append(c);
+                    else
+                    {
+                        valid = false;
+                        break;
+                    }
+                }
+
+                if (valid && ansBuilder.Length == answerKey.Length)
+                {
+                    answers = ansBuilder.ToString();
+                    break;
+                }
+
+                Console.WriteLine("Invalid answers. Use A to D, or - for a blank.");
+            }
+
+            // 15
+            StringBuilder markingBuilder = new StringBuilder();
+            int correctCount = 0;
+
+            for (int i = 0; i < answerKey.Length; i++)
+            {
+                if (answers[i] == '-')
+                {
+                    markingBuilder.Append('-');
+                }
+                else if (answers[i] == answerKey[i])
+                {
+                    markingBuilder.Append('+');
+                    correctCount++;
+                }
                 else
                 {
-                    valid = false;
-                    break;
+                    markingBuilder.Append('x');
                 }
             }
 
-            if (valid && ansBuilder.Length == answerKey.Length)
-            {
-                answers = ansBuilder.ToString();
-                break;
-            }
+            string markingLine = markingBuilder.ToString();
+            double score = (double)correctCount / answerKey.Length * 100.0;
+            string grade;
+            if (score >= 90.0) grade = "Excellent";
+            else if (score >= 80.0) grade = "Very Good";
+            else if (score >= 70.0) grade = "Good";
+            else if (score >= 60.0) grade = "Pass";
+            else grade = "Fail";
 
-            Console.WriteLine("Invalid answers. Use A to D, or - for a blank.");
-        }
+            scoredCount++;
+            totalScore += score;
+            if (scoredCount == 1 || score > highestScore)
+                highestScore = score;
 
-        // 15
-        StringBuilder markingBuilder = new StringBuilder();
-        int correctCount = 0;
-
-        for (int i = 0; i < answerKey.Length; i++)
-        {
-            if (answers[i] == '-')
-            {
-                markingBuilder.Append('-');
-            }
-            else if (answers[i] == answerKey[i])
-            {
-                markingBuilder.Append('+');
-                correctCount++;
-            }
+            if (grade != "Fail")
+                passedCount++;
             else
+                failedCount++;
+
+            string scoreText = $"{score.ToString("F2", CultureInfo.InvariantCulture)}%";
+            listOutcome = $"{grade} {scoreText}";
+
+            // 16
+            int usedMinutes = (int)(submissionUtc - candidateStartUtc).TotalMinutes;
+            const int resultLabelWidth = 12;
+            string border = new string('=', 40);
+            string resultTitle = "EXAM RESULT";
+            string centeredResultTitle = new string(' ', (40 - resultTitle.Length) / 2) + resultTitle;
+
+            StringBuilder resultReport = new StringBuilder();
+            resultReport.AppendLine(border);
+            resultReport.AppendLine(centeredResultTitle);
+            resultReport.AppendLine(border);
+            resultReport.AppendLine($"{"Candidate".PadRight(resultLabelWidth)} : {candidateName}");
+            resultReport.AppendLine($"{"Exam".PadRight(resultLabelWidth)} : {examTitle}");
+            resultReport.AppendLine($"{"Location".PadRight(resultLabelWidth)} : {locationName}");
+            resultReport.AppendLine($"{"Used time".PadRight(resultLabelWidth)} : {usedMinutes} minutes");
+            resultReport.AppendLine();
+            resultReport.AppendLine($"{"Answer key".PadRight(resultLabelWidth)} : {answerKey}");
+            resultReport.AppendLine($"{"Your answers".PadRight(resultLabelWidth)} : {answers}");
+            resultReport.AppendLine($"{"Marking".PadRight(resultLabelWidth)} : {markingLine}");
+            resultReport.AppendLine($"{"Correct".PadRight(resultLabelWidth)} : {correctCount} of {answerKey.Length}");
+            resultReport.AppendLine($"{"Score".PadRight(resultLabelWidth)} : {scoreText}");
+            resultReport.AppendLine($"{"Grade".PadRight(resultLabelWidth)} : {grade}");
+            resultReport.AppendLine(border);
+
+            Console.Write(resultReport.ToString());
+
+            // 17
+            if (grade != "Fail")
             {
-                markingBuilder.Append('x');
+                certificateCounter++;
+                DateOnly certDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(submissionUtc, germanyTz));
+                DateOnly expiryDate = certDate.AddYears(2);
+                char firstInitial = candidateName[0];
+                char lastInitial = candidateName[candidateName.LastIndexOf(' ') + 1];
+                string certNumber = $"CERT-{certDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}-{firstInitial}{lastInitial}-{certificateCounter.ToString("D4", CultureInfo.InvariantCulture)}";
+
+                StringBuilder cert = new StringBuilder();
+                cert.AppendLine("Certificate {NUMBER}");
+                cert.AppendLine("This certifies that {NAME} passed {EXAM}");
+                cert.AppendLine("with grade {GRADE} on {DATE}. Valid until {EXPIRY}.");
+
+                cert.Replace("{NUMBER}", certNumber);
+                cert.Replace("{NAME}", candidateName);
+                cert.Replace("{EXAM}", examTitle);
+                cert.Replace("{GRADE}", grade);
+                cert.Replace("{DATE}", certDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+                cert.Replace("{EXPIRY}", expiryDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+
+                Console.Write(cert.ToString());
             }
-        }
-
-        string markingLine = markingBuilder.ToString();
-        double score = (double)correctCount / answerKey.Length * 100.0;
-        string grade;
-        if (score >= 90.0) grade = "Excellent";
-        else if (score >= 80.0) grade = "Very Good";
-        else if (score >= 70.0) grade = "Good";
-        else if (score >= 60.0) grade = "Pass";
-        else grade = "Fail";
-
-        // 16
-        int usedMinutes = (int)(submissionUtc - candidateStartUtc).TotalMinutes;
-        const int resultLabelWidth = 12;
-        string border = new string('=', 40);
-        string resultTitle = "EXAM RESULT";
-        string centeredResultTitle = new string(' ', (40 - resultTitle.Length) / 2) + resultTitle;
-
-        StringBuilder resultReport = new StringBuilder();
-        resultReport.AppendLine(border);
-        resultReport.AppendLine(centeredResultTitle);
-        resultReport.AppendLine(border);
-        resultReport.AppendLine($"{"Candidate".PadRight(resultLabelWidth)} : {candidateName}");
-        resultReport.AppendLine($"{"Exam".PadRight(resultLabelWidth)} : {examTitle}");
-        resultReport.AppendLine($"{"Location".PadRight(resultLabelWidth)} : {locationName}");
-        resultReport.AppendLine($"{"Used time".PadRight(resultLabelWidth)} : {usedMinutes} minutes");
-        resultReport.AppendLine();
-        resultReport.AppendLine($"{"Answer key".PadRight(resultLabelWidth)} : {answerKey}");
-        resultReport.AppendLine($"{"Your answers".PadRight(resultLabelWidth)} : {answers}");
-        resultReport.AppendLine($"{"Marking".PadRight(resultLabelWidth)} : {markingLine}");
-        resultReport.AppendLine($"{"Correct".PadRight(resultLabelWidth)} : {correctCount} of {answerKey.Length}");
-        resultReport.AppendLine($"{"Score".PadRight(resultLabelWidth)} : {score.ToString("F2", CultureInfo.InvariantCulture)}%");
-        resultReport.AppendLine($"{"Grade".PadRight(resultLabelWidth)} : {grade}");
-        resultReport.AppendLine(border);
-
-        Console.Write(resultReport.ToString());
-
-        // 17
-        if (grade != "Fail")
-        {
-            certificateCounter++;
-            DateOnly certDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(submissionUtc, germanyTz));
-            DateOnly expiryDate = certDate.AddYears(2);
-            char firstInitial = candidateName[0];
-            char lastInitial = candidateName[candidateName.LastIndexOf(' ') + 1];
-            string certNumber = $"CERT-{certDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}-{firstInitial}{lastInitial}-{certificateCounter.ToString("D4", CultureInfo.InvariantCulture)}";
-
-            StringBuilder cert = new StringBuilder();
-            cert.AppendLine("Certificate {NUMBER}");
-            cert.AppendLine("This certifies that {NAME} passed {EXAM}");
-            cert.AppendLine("with grade {GRADE} on {DATE}. Valid until {EXPIRY}.");
-
-            cert.Replace("{NUMBER}", certNumber);
-            cert.Replace("{NAME}", candidateName);
-            cert.Replace("{EXAM}", examTitle);
-            cert.Replace("{GRADE}", grade);
-            cert.Replace("{DATE}", certDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-            cert.Replace("{EXPIRY}", expiryDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-
-            Console.Write(cert.ToString());
         }
     }
+
+    // 18
+    candidateCount++;
+    candidatesList.AppendLine($"{candidateCount}. {candidateName} | {locationName} | {listOutcome}");
+
+    while (true)
+    {
+        Console.Write("Process another candidate? (Y/N): ");
+        string again = (Console.ReadLine() ?? "").Trim().ToUpperInvariant();
+        if (again == "Y")
+        {
+            keepGoing = true;
+            break;
+        }
+        if (again == "N")
+        {
+            keepGoing = false;
+            break;
+        }
+        Console.WriteLine("Enter Y or N.");
+    }
 }
+
+candidatesList.Insert(0, $"CANDIDATES TODAY: {candidateCount}{Environment.NewLine}");
+
+const int summaryLabelWidth = 18;
+StringBuilder summary = new StringBuilder();
+summary.Append(candidatesList);
+summary.AppendLine();
+summary.AppendLine($"{"Accepted".PadRight(summaryLabelWidth)} : {acceptedCount}");
+summary.AppendLine($"{"Rejected".PadRight(summaryLabelWidth)} : {rejectedCount}");
+summary.AppendLine($"{"Passed".PadRight(summaryLabelWidth)} : {passedCount}");
+summary.AppendLine($"{"Failed".PadRight(summaryLabelWidth)} : {failedCount}");
+summary.AppendLine($"{"Invalid submission".PadRight(summaryLabelWidth)} : {invalidSubmissionCount}");
+
+string avgScoreText = scoredCount == 0
+    ? "N/A"
+    : $"{(totalScore / scoredCount).ToString("F2", CultureInfo.InvariantCulture)}%";
+string highScoreText = scoredCount == 0
+    ? "N/A"
+    : $"{highestScore.ToString("F2", CultureInfo.InvariantCulture)}%";
+
+summary.AppendLine($"{"Average score".PadRight(summaryLabelWidth)} : {avgScoreText}");
+summary.AppendLine($"{"Highest score".PadRight(summaryLabelWidth)} : {highScoreText}");
+
+Console.Write(summary.ToString());
