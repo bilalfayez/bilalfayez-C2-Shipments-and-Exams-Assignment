@@ -94,3 +94,127 @@ while (true)
 
     Console.WriteLine("Invalid name. Use letters and spaces only.");
 }
+
+// 03
+string origin;
+while (true)
+{
+    Console.Write("Origin: ");
+    string input = (Console.ReadLine() ?? "").Trim();
+    string? normalized = NormalizeCenter(input);
+
+    if (normalized != null)
+    {
+        origin = normalized;
+        break;
+    }
+
+    Console.WriteLine("Unknown center. Enter Berlin, Cairo or Dubai.");
+}
+
+string destination;
+while (true)
+{
+    Console.Write("Destination: ");
+    string input = (Console.ReadLine() ?? "").Trim();
+    string? normalized = NormalizeCenter(input);
+
+    if (normalized == null)
+    {
+        Console.WriteLine("Unknown center. Enter Berlin, Cairo or Dubai.");
+        continue;
+    }
+
+    if (normalized == origin)
+    {
+        Console.WriteLine("Destination must be different from origin.");
+        continue;
+    }
+
+    destination = normalized;
+    break;
+}
+
+string category;
+int deliveryDays;
+while (true)
+{
+    Console.Write("Category (Express / Standard / Heavy Cargo): ");
+    string input = (Console.ReadLine() ?? "").Trim();
+
+    if (input.Equals("Express", StringComparison.OrdinalIgnoreCase))
+    {
+        category = "Express";
+        deliveryDays = 1;
+        break;
+    }
+    if (input.Equals("Standard", StringComparison.OrdinalIgnoreCase))
+    {
+        category = "Standard";
+        deliveryDays = 3;
+        break;
+    }
+    if (input.Equals("Heavy Cargo", StringComparison.OrdinalIgnoreCase))
+    {
+        category = "Heavy Cargo";
+        deliveryDays = 5;
+        break;
+    }
+
+    Console.WriteLine("Unknown category.");
+}
+
+TimeZoneInfo originTz = TimeZoneInfo.FindSystemTimeZoneById(GetTimeZoneId(origin));
+TimeZoneInfo destTz = TimeZoneInfo.FindSystemTimeZoneById(GetTimeZoneId(destination));
+
+// 04
+DateTime registeredLocal;
+while (true)
+{
+    Console.Write("Registration date (yyyy-MM-dd): ");
+    string dateInput = (Console.ReadLine() ?? "").Trim();
+    Console.Write("Registration time (HH:mm): ");
+    string timeInput = (Console.ReadLine() ?? "").Trim();
+
+    bool dateOk = DateOnly.TryParseExact(dateInput, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly regDate);
+    bool timeOk = TimeOnly.TryParseExact(timeInput, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out TimeOnly regTime);
+
+    if (!dateOk || !timeOk)
+    {
+        Console.WriteLine("Invalid date or time.");
+        continue;
+    }
+
+    DateTime candidate = new DateTime(regDate.Year, regDate.Month, regDate.Day, regTime.Hour, regTime.Minute, 0, DateTimeKind.Unspecified);
+
+    if (originTz.IsInvalidTime(candidate))
+    {
+        Console.WriteLine("This time does not exist. Enter another time.");
+        continue;
+    }
+
+    if (originTz.IsAmbiguousTime(candidate))
+    {
+        Console.WriteLine("This time happens twice. Enter another time.");
+        continue;
+    }
+
+    registeredLocal = candidate;
+    break;
+}
+
+static string? NormalizeCenter(string input)
+{
+    if (input.Equals("Berlin", StringComparison.OrdinalIgnoreCase)) return "Berlin";
+    if (input.Equals("Cairo", StringComparison.OrdinalIgnoreCase)) return "Cairo";
+    if (input.Equals("Dubai", StringComparison.OrdinalIgnoreCase)) return "Dubai";
+    return null;
+}
+
+static string GetTimeZoneId(string center) => center switch
+{
+    "Berlin" => "Europe/Berlin",
+    "Cairo" => "Africa/Cairo",
+    "Dubai" => "Asia/Dubai",
+    _ => "UTC"
+};
