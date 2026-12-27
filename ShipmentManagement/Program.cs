@@ -248,6 +248,130 @@ TimeOnly destClose = GetCloseTime(destination);
 DateTime deadlineDestLocal = new DateTime(deadlineDate.Year, deadlineDate.Month, deadlineDate.Day, destClose.Hour, destClose.Minute, 0, DateTimeKind.Unspecified);
 DateTime deadlineUtc = TimeZoneInfo.ConvertTimeToUtc(deadlineDestLocal, destTz);
 
+// 07
+bool isDelivered;
+while (true)
+{
+    Console.Write("Delivered? (Y/N): ");
+    string input = (Console.ReadLine() ?? "").Trim().ToUpperInvariant();
+    if (input == "Y")
+    {
+        isDelivered = true;
+        break;
+    }
+    if (input == "N")
+    {
+        isDelivered = false;
+        break;
+    }
+    Console.WriteLine("Enter Y or N.");
+}
+
+DateTime deliveredLocal = default;
+TimeSpan tripTime = TimeSpan.Zero;
+string status;
+
+if (isDelivered)
+{
+    DateTime deliveredUtc;
+    while (true)
+    {
+        Console.Write("Actual delivery (yyyy-MM-dd HH:mm): ");
+        string input = (Console.ReadLine() ?? "").Trim();
+
+        if (!DateTime.TryParseExact(input, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime parsed))
+        {
+            Console.WriteLine("Invalid date or time.");
+            continue;
+        }
+
+        DateTime candidate = DateTime.SpecifyKind(parsed, DateTimeKind.Unspecified);
+
+        if (destTz.IsInvalidTime(candidate))
+        {
+            Console.WriteLine("This time does not exist. Enter another time.");
+            continue;
+        }
+
+        if (destTz.IsAmbiguousTime(candidate))
+        {
+            Console.WriteLine("This time happens twice. Enter another time.");
+            continue;
+        }
+
+        DateTime candidateUtc = TimeZoneInfo.ConvertTimeToUtc(candidate, destTz);
+        if (candidateUtc < dispatchUtc || candidateUtc > currentUtc)
+        {
+            Console.WriteLine("Delivery time is not possible.");
+            continue;
+        }
+
+        deliveredLocal = candidate;
+        deliveredUtc = candidateUtc;
+        break;
+    }
+
+    status = deliveredUtc <= deadlineUtc ? "Delivered on Time" : "Delivered Late";
+    tripTime = deliveredUtc - dispatchUtc;
+}
+else
+{
+    if (currentUtc < dispatchUtc)
+        status = "Scheduled";
+    else if (currentUtc > deadlineUtc)
+        status = "Overdue";
+    else
+        status = "In Transit";
+}
+
+// 08
+const int reportLabelWidth = 16;
+string line = new string('=', 40);
+string title = "SHIPMENT REPORT";
+string centeredTitle = new string(' ', (40 - title.Length) / 2) + title;
+
+StringBuilder report = new StringBuilder();
+report.AppendLine(line);
+report.AppendLine(centeredTitle);
+report.AppendLine(line);
+report.AppendLine($"{"Reference".PadRight(reportLabelWidth)} : {reference}");
+report.AppendLine($"{"Customer".PadRight(reportLabelWidth)} : {customerName}");
+report.AppendLine($"{"Route".PadRight(reportLabelWidth)} : {origin} to {destination}");
+report.AppendLine($"{"Category".PadRight(reportLabelWidth)} : {category}");
+report.AppendLine();
+report.AppendLine($"{"Registered".PadRight(reportLabelWidth)} : {registeredLocal.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} ({origin})");
+report.AppendLine($"{"Dispatch".PadRight(reportLabelWidth)} : {dispatchOriginLocal.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} ({origin})");
+report.AppendLine($"{"Dispatch UTC".PadRight(reportLabelWidth)} : {dispatchUtc.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} UTC");
+report.AppendLine($"{"Destination Time".PadRight(reportLabelWidth)} : {dispatchDestLocal.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} ({destination})");
+report.AppendLine($"{"Deadline".PadRight(reportLabelWidth)} : {deadlineDestLocal.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} ({destination})");
+report.AppendLine();
+
+if (isDelivered)
+{
+    report.AppendLine($"{"Delivered".PadRight(reportLabelWidth)} : {deliveredLocal.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} ({destination})");
+    report.AppendLine($"{"Trip Time".PadRight(reportLabelWidth)} : {FormatDuration(tripTime)}");
+}
+else
+{
+    report.AppendLine($"{"Delivered".PadRight(reportLabelWidth)} : not delivered yet");
+}
+
+report.AppendLine($"{"Status".PadRight(reportLabelWidth)} : {status}");
+report.AppendLine(line);
+
+Console.Write(report.ToString());
+
+static string FormatDuration(TimeSpan ts)
+{
+    int d = ts.Days;
+    int h = ts.Hours;
+    int m = ts.Minutes;
+    string dayWord = d == 1 ? "day" : "days";
+    string hourWord = h == 1 ? "hour" : "hours";
+    string minWord = m == 1 ? "minute" : "minutes";
+    return $"{d} {dayWord}, {h} {hourWord}, {m} {minWord}";
+}
+
 static string? NormalizeCenter(string input)
 {
     if (input.Equals("Berlin", StringComparison.OrdinalIgnoreCase)) return "Berlin";
