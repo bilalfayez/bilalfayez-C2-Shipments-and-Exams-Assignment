@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Text;
 
 DateTime currentUtc = new DateTime(2026, 12, 24, 15, 0, 0, DateTimeKind.Utc);
