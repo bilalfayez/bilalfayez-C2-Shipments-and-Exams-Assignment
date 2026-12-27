@@ -203,6 +203,51 @@ while (true)
     break;
 }
 
+// 05
+TimeOnly originOpen = GetOpenTime(origin);
+TimeOnly originCutoff = GetCutoffTime(origin);
+TimeOnly regTimeOfDay = TimeOnly.FromDateTime(registeredLocal);
+
+DateTime dispatchOriginLocal;
+if (IsWorkingDay(origin, registeredLocal.DayOfWeek))
+{
+    if (regTimeOfDay < originOpen)
+    {
+        dispatchOriginLocal = new DateTime(registeredLocal.Year, registeredLocal.Month, registeredLocal.Day, originOpen.Hour, originOpen.Minute, 0, DateTimeKind.Unspecified);
+    }
+    else if (regTimeOfDay <= originCutoff)
+    {
+        dispatchOriginLocal = registeredLocal;
+    }
+    else
+    {
+        DateOnly nextDay = NextWorkingDay(origin, DateOnly.FromDateTime(registeredLocal));
+        dispatchOriginLocal = new DateTime(nextDay.Year, nextDay.Month, nextDay.Day, originOpen.Hour, originOpen.Minute, 0, DateTimeKind.Unspecified);
+    }
+}
+else
+{
+    DateOnly nextDay = NextWorkingDay(origin, DateOnly.FromDateTime(registeredLocal));
+    dispatchOriginLocal = new DateTime(nextDay.Year, nextDay.Month, nextDay.Day, originOpen.Hour, originOpen.Minute, 0, DateTimeKind.Unspecified);
+}
+
+DateTime dispatchUtc = TimeZoneInfo.ConvertTimeToUtc(dispatchOriginLocal, originTz);
+DateTime dispatchDestLocal = TimeZoneInfo.ConvertTimeFromUtc(dispatchUtc, destTz);
+
+// 06
+DateOnly deadlineDate = DateOnly.FromDateTime(dispatchDestLocal);
+int countedDays = 0;
+while (countedDays < deliveryDays)
+{
+    deadlineDate = deadlineDate.AddDays(1);
+    if (IsWorkingDay(destination, deadlineDate.DayOfWeek))
+        countedDays++;
+}
+
+TimeOnly destClose = GetCloseTime(destination);
+DateTime deadlineDestLocal = new DateTime(deadlineDate.Year, deadlineDate.Month, deadlineDate.Day, destClose.Hour, destClose.Minute, 0, DateTimeKind.Unspecified);
+DateTime deadlineUtc = TimeZoneInfo.ConvertTimeToUtc(deadlineDestLocal, destTz);
+
 static string? NormalizeCenter(string input)
 {
     if (input.Equals("Berlin", StringComparison.OrdinalIgnoreCase)) return "Berlin";
@@ -217,4 +262,44 @@ static string GetTimeZoneId(string center) => center switch
     "Cairo" => "Africa/Cairo",
     "Dubai" => "Asia/Dubai",
     _ => "UTC"
+};
+
+static bool IsWorkingDay(string center, DayOfWeek day) => center switch
+{
+    "Berlin" => day >= DayOfWeek.Monday && day <= DayOfWeek.Friday,
+    "Cairo" => day >= DayOfWeek.Sunday && day <= DayOfWeek.Thursday,
+    "Dubai" => day >= DayOfWeek.Monday && day <= DayOfWeek.Saturday,
+    _ => false
+};
+
+static DateOnly NextWorkingDay(string center, DateOnly date)
+{
+    DateOnly next = date.AddDays(1);
+    while (!IsWorkingDay(center, next.DayOfWeek))
+        next = next.AddDays(1);
+    return next;
+}
+
+static TimeOnly GetOpenTime(string center) => center switch
+{
+    "Berlin" => new TimeOnly(8, 0),
+    "Cairo" => new TimeOnly(9, 0),
+    "Dubai" => new TimeOnly(8, 0),
+    _ => new TimeOnly(8, 0)
+};
+
+static TimeOnly GetCloseTime(string center) => center switch
+{
+    "Berlin" => new TimeOnly(17, 0),
+    "Cairo" => new TimeOnly(16, 0),
+    "Dubai" => new TimeOnly(18, 0),
+    _ => new TimeOnly(17, 0)
+};
+
+static TimeOnly GetCutoffTime(string center) => center switch
+{
+    "Berlin" => new TimeOnly(15, 0),
+    "Cairo" => new TimeOnly(14, 0),
+    "Dubai" => new TimeOnly(16, 0),
+    _ => new TimeOnly(15, 0)
 };
