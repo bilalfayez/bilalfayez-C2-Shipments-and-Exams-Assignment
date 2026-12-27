@@ -293,3 +293,107 @@ else
     Console.WriteLine(loginDecision);
     Console.WriteLine($"Available exam time: {availableMinutes} minutes");
 }
+
+if (loginAccepted)
+{
+    // 14
+    DateTime submissionUtc;
+    while (true)
+    {
+        Console.Write("Local submission time (yyyy-MM-dd HH:mm): ");
+        string input = (Console.ReadLine() ?? "").Trim();
+
+        if (!DateTime.TryParseExact(input, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime parsed))
+        {
+            Console.WriteLine("Invalid date or time.");
+            continue;
+        }
+
+        DateTime candidate = DateTime.SpecifyKind(parsed, DateTimeKind.Unspecified);
+
+        if (candidateTz.IsInvalidTime(candidate))
+        {
+            Console.WriteLine("This time does not exist. Enter another time.");
+            continue;
+        }
+
+        if (candidateTz.IsAmbiguousTime(candidate))
+        {
+            Console.WriteLine("This time happens twice. Enter another time.");
+            continue;
+        }
+
+        submissionUtc = TimeZoneInfo.ConvertTimeToUtc(candidate, candidateTz);
+        break;
+    }
+
+    if (submissionUtc < candidateStartUtc || submissionUtc > examEndUtc)
+    {
+        Console.WriteLine("Submission rejected: outside the allowed time");
+    }
+    else
+    {
+        string answers;
+        while (true)
+        {
+            Console.Write("Answers (A-D, - for blank): ");
+            string input = (Console.ReadLine() ?? "").Trim().ToUpperInvariant();
+
+            StringBuilder ansBuilder = new StringBuilder();
+            bool valid = true;
+
+            for (int i = 0; i < input.Length; i++)
+            {
+                char c = input[i];
+                if (c == ' ')
+                    continue;
+
+                if ((c >= 'A' && c <= 'D') || c == '-')
+                    ansBuilder.Append(c);
+                else
+                {
+                    valid = false;
+                    break;
+                }
+            }
+
+            if (valid && ansBuilder.Length == answerKey.Length)
+            {
+                answers = ansBuilder.ToString();
+                break;
+            }
+
+            Console.WriteLine("Invalid answers. Use A to D, or - for a blank.");
+        }
+
+        // 15
+        StringBuilder markingBuilder = new StringBuilder();
+        int correctCount = 0;
+
+        for (int i = 0; i < answerKey.Length; i++)
+        {
+            if (answers[i] == '-')
+            {
+                markingBuilder.Append('-');
+            }
+            else if (answers[i] == answerKey[i])
+            {
+                markingBuilder.Append('+');
+                correctCount++;
+            }
+            else
+            {
+                markingBuilder.Append('x');
+            }
+        }
+
+        string markingLine = markingBuilder.ToString();
+        double score = (double)correctCount / answerKey.Length * 100.0;
+        string grade;
+        if (score >= 90.0) grade = "Excellent";
+        else if (score >= 80.0) grade = "Very Good";
+        else if (score >= 70.0) grade = "Good";
+        else if (score >= 60.0) grade = "Pass";
+        else grade = "Fail";
+    }
+}
