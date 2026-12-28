@@ -269,6 +269,11 @@ while (keepGoing)
         string input = (Console.ReadLine() ?? "").Trim().ToUpperInvariant();
         if (input == "Y")
         {
+            if (currentUtc < dispatchUtc)
+            {
+                Console.WriteLine("Delivery time is not possible.");
+                continue;
+            }
             isDelivered = true;
             break;
         }
